@@ -34,7 +34,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['7.3', '7.4', '8.0', '8.1', '8.2', '8.3']
+        php-version: ['7.3', '7.4', '8.0', '8.1', '8.2', '8.3', '8.5']
+        guzzle-version: ['^7.0', '^8.0']
+        exclude:
+          - php-version: '7.3'
+            guzzle-version: '^8.0'
+          - php-version: '7.4'
+            guzzle-version: '^8.0'
+          - php-version: '8.0'
+            guzzle-version: '^8.0'
+          - php-version: '8.1'
+            guzzle-version: '^8.0'
 
     runs-on: ubuntu-latest
 
@@ -46,6 +56,10 @@ jobs:
         uses: actions/checkout@v4
       - name: Set up CI environment
         uses: ./.github/actions/setup
+        with:
+          php-version: ${{ matrix.php-version }}
+      - name: Select Guzzle version
+        run: composer update --with guzzlehttp/guzzle:${{ matrix.guzzle-version }} --no-interaction --no-progress
       - name: Run unit tests
         run: make unittests
       - name: Upload unit test coverage reports to codecov.io
@@ -62,12 +76,14 @@ jobs:
       fail-fast: false
       matrix:
         nextcloud-version: ['30', '31']
+        transport: ['guzzle', 'psr18']
 
     runs-on: ubuntu-latest
 
     env:
       XDEBUG_MODE: coverage
       CARDDAVCLIENT_INTEROP_SRV: Nextcloud
+      CARDDAVCLIENT_HTTP_CLIENT: ${{ matrix.transport }}
 
     services:
       nextcloud:
@@ -146,9 +162,15 @@ jobs:
   interop-radicale:
     runs-on: ubuntu-latest
 
+    strategy:
+      fail-fast: false
+      matrix:
+        transport: ['guzzle', 'psr18']
+
     env:
       XDEBUG_MODE: coverage
       CARDDAVCLIENT_INTEROP_SRV: Radicale
+      CARDDAVCLIENT_HTTP_CLIENT: ${{ matrix.transport }}
 
     steps:
       - name: Checkout carddavclient

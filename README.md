@@ -86,6 +86,27 @@ when updating PHP source files.
 
 ### Quickstart
 
+#### Using an application HTTP client
+
+An application may supply any PSR-18 client plus PSR-17 request and stream factories:
+
+```php
+use MStilkerich\CardDavClient\Account;
+
+$account = (new Account('https://contacts.example.com', [
+    'username' => 'user',
+    'password' => 'app-password',
+]))->withHttpClient($httpClient, $requestFactory, $streamFactory);
+```
+
+The supplied client handles network access for discovery and addressbook operations. Configure it with
+automatic redirects disabled; the library follows redirects through the supplied client and does not
+forward account credentials to a different origin. Basic challenges and Bearer tokens are supported by
+the PSR-18 adapter. Digest and NTLM need a client configured to perform that authentication. The client
+and factories are not included in JSON account data, so call `withHttpClient()` after restoring an account.
+Network policies such as DNS restrictions, timeouts, and response size limits belong in the supplied client.
+
+
 Generally, an application using this library will want to do some or all of the following things:
 
 1. Discover addressbooks from the information provided by a user: For this operation, the library provides a service

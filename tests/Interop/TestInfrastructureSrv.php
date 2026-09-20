@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace MStilkerich\Tests\CardDavClient\Interop;
 
-use MStilkerich\Tests\CardDavClient\{TestInfrastructure,TestLogger};
+use MStilkerich\Tests\CardDavClient\{TestInfrastructure,TestLogger,TestMessageFactory};
 use MStilkerich\CardDavClient\{Account,AddressbookCollection,Config,HttpClientAdapter};
 use PHPUnit\Framework\TestCase;
 
@@ -262,7 +262,12 @@ final class TestInfrastructureSrv
             TestCase::assertArrayHasKey($name, $accountCfgs, "Unknown account $name");
             $cfg = $accountCfgs[$name][1];
             $cred = self::makeCredentials($cfg);
-            self::$accounts[$name] = new Account($cfg["discoveryUri"], $cred);
+            $account = new Account($cfg["discoveryUri"], $cred);
+            if (getenv('CARDDAVCLIENT_HTTP_CLIENT') === 'psr18') {
+                $factory = new TestMessageFactory();
+                $account = $account->withHttpClient(new \GuzzleHttp\Client(), $factory, $factory);
+            }
+            self::$accounts[$name] = $account;
         }
 
         return self::$accounts[$name];

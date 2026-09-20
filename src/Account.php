@@ -11,6 +11,9 @@ declare(strict_types=1);
 
 namespace MStilkerich\CardDavClient;
 
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\StreamFactoryInterface;
 use MStilkerich\CardDavClient\XmlElements\ElementNames as XmlEN;
 
 /**
@@ -37,6 +40,15 @@ class Account implements \JsonSerializable
      * @var HttpOptions
      */
     private $httpOptions;
+
+    /** @var ?ClientInterface */
+    private $psr18Client;
+
+    /** @var ?RequestFactoryInterface */
+    private $requestFactory;
+
+    /** @var ?StreamFactoryInterface */
+    private $streamFactory;
 
     /**
      * URI originally used to discover the account.
@@ -161,7 +173,41 @@ class Account implements \JsonSerializable
     public function getClient(?string $baseUrl = null): CardDavClient
     {
         $clientUri = $baseUrl ?? $this->getUrl();
+        if ($this->psr18Client !== null && $this->requestFactory !== null && $this->streamFactory !== null) {
+            return new CardDavClient(
+                $clientUri,
+                $this->httpOptions,
+                new HttpClientAdapterPsr18(
+                    $clientUri,
+                    $this->httpOptions,
+                    $this->psr18Client,
+                    $this->requestFactory,
+                    $this->streamFactory
+                )
+            );
+        }
+
         return new CardDavClient($clientUri, $this->httpOptions);
+    }
+
+    /**
+     * Returns an account that routes all HTTP requests through the supplied PSR-18 client.
+     * Configure that client with automatic redirects disabled. Reattach it after JSON deserialization.
+     * Digest and NTLM authentication must be implemented by the supplied client.
+     *
+     * @api
+     */
+    public function withHttpClient(
+        ClientInterface $client,
+        RequestFactoryInterface $requests,
+        StreamFactoryInterface $streams
+    ): Account {
+        $account = clone $this;
+        $account->psr18Client = $client;
+        $account->requestFactory = $requests;
+        $account->streamFactory = $streams;
+
+        return $account;
     }
 
     /**
