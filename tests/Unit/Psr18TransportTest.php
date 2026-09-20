@@ -11,6 +11,7 @@ namespace MStilkerich\Tests\CardDavClient\Unit;
 
 use GuzzleHttp\Psr7\Response;
 use MStilkerich\CardDavClient\Account;
+use MStilkerich\CardDavClient\Psr18TransportOptions;
 use MStilkerich\Tests\CardDavClient\RecordingHttpClient;
 use MStilkerich\Tests\CardDavClient\TestInfrastructure;
 use MStilkerich\Tests\CardDavClient\TestMessageFactory;
@@ -112,5 +113,29 @@ XML;
 
         $this->expectException(\Exception::class);
         $account->getClient()->getResource('/missing.vcf');
+    }
+
+    public function testRedirectLimitCanBeConfigured(): void
+    {
+        $client = new RecordingHttpClient([
+            new Response(302, ['Location' => '/second.vcf']),
+            new Response(302, ['Location' => '/third.vcf']),
+        ]);
+        $account = (new Account('example.com', [], '', 'https://example.com'))
+            ->withHttpClient($client, new TestMessageFactory(), new TestMessageFactory(), new Psr18TransportOptions(1));
+
+        $this->expectException(\RuntimeException::class);
+        $account->getClient()->getResource('/first.vcf');
+    }
+
+    public function testResourceOnAnotherOriginDoesNotReceiveAccountCredentials(): void
+    {
+        $client = new RecordingHttpClient([new Response(200, [], 'BEGIN:VCARD')]);
+        $account = (new Account('example.com', ['bearertoken' => 'secret'], '', 'https://example.com'))
+            ->withHttpClient($client, new TestMessageFactory(), new TestMessageFactory());
+
+        $account->getClient('https://other.example/book/')->getResource('card.vcf');
+
+        $this->assertFalse($client->requests[0]->hasHeader('Authorization'));
     }
 }

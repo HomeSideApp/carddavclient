@@ -49,13 +49,21 @@ class CardDavClient
     /** @var HttpClientAdapter */
     protected $httpClient;
 
+    /** @var int */
+    private $maxRedirects;
+
     /**
      * @psalm-param HttpOptions $httpOptions
      */
-    public function __construct(string $base_uri, array $httpOptions, ?HttpClientAdapter $httpClient = null)
-    {
+    public function __construct(
+        string $base_uri,
+        array $httpOptions,
+        ?HttpClientAdapter $httpClient = null,
+        int $maxRedirects = 5
+    ) {
         $this->base_uri = rtrim($base_uri, '/') . '/';
         $this->httpClient = $httpClient ?? new HttpClientAdapterGuzzle($base_uri, $httpOptions);
+        $this->maxRedirects = $maxRedirects;
     }
 
     /**
@@ -539,7 +547,7 @@ class CardDavClient
         $options['allow_redirects'] = false;
 
         $redirAttempt = 0;
-        $redirLimit = 5;
+        $redirLimit = $this->maxRedirects;
 
         $uri = $this->absoluteUrl($uri);
 

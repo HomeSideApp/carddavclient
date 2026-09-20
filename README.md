@@ -106,6 +106,23 @@ the PSR-18 adapter. Digest and NTLM need a client configured to perform that aut
 and factories are not included in JSON account data, so call `withHttpClient()` after restoring an account.
 Network policies such as DNS restrictions, timeouts, and response size limits belong in the supplied client.
 
+The optional fourth argument to `withHttpClient()` is `new Psr18TransportOptions($maxRedirects)`;
+the default is five redirects. `Discovery::discoverAddressbooks()` accepts an optional
+`DiscoveryOptions` value with four booleans controlling DNS SRV, DNS TXT, well-known URLs,
+and known-server fallbacks, in that order. Every discovery mechanism remains enabled by default.
+The account's initial discovery URI is always tried. DNS TXT paths are only relevant when DNS SRV
+has supplied a server record. For example, an application that permits only the supplied URI can use:
+
+```php
+use MStilkerich\CardDavClient\Services\Discovery;
+use MStilkerich\CardDavClient\Services\DiscoveryOptions;
+
+$addressbooks = (new Discovery())->discoverAddressbooks(
+    $account,
+    new DiscoveryOptions(false, false, false, false)
+);
+```
+
 
 Generally, an application using this library will want to do some or all of the following things:
 

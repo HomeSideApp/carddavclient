@@ -60,8 +60,9 @@ class Discovery
      *
      * @api
      */
-    public function discoverAddressbooks(Account $account): array
+    public function discoverAddressbooks(Account $account, ?DiscoveryOptions $options = null): array
     {
+        $options = $options ?? new DiscoveryOptions();
         $uri = $account->getDiscoveryUri();
         Config::$logger->debug("Starting discovery with input $uri");
         if (!preg_match(';^(([^:]+)://)?(([^/:]+)(:([0-9]+))?)(/?.*)$;', $uri, $match)) {
@@ -96,10 +97,10 @@ class Discovery
         //     [host => "contacts.abc.com", port => "443", scheme => "https", dnsrr => '_carddavs._tcp.abc.com']
         // servers in the array are ordered by precedence, highest first
         // dnsrr is only set when the server was discovered by lookup of DNS SRV record
-        $servers = $this->discoverServers($host, $force_ssl);
+        $servers = $options->useDnsSrv ? $this->discoverServers($host, $force_ssl) : [];
 
         // some builtins for providers that have discovery for the domains known to users not properly set up
-        if (key_exists($host, self::KNOWN_SERVERS)) {
+        if ($options->useKnownServers && key_exists($host, self::KNOWN_SERVERS)) {
             $servers[] = [ "host" => self::KNOWN_SERVERS[$host], "port" => $port, "scheme" => $protocol];
         }
 
@@ -111,7 +112,7 @@ class Discovery
             $baseurl = $server["scheme"] . "://" . $server["host"] . ":" . $server["port"];
             $account->setUrl($baseurl);
 
-            $contextpaths = $this->discoverContextPath($server);
+            $contextpaths = $this->discoverContextPath($server, $options);
 
             foreach ($contextpaths as $contextpath) {
                 $addressbooks = $this->tryContextPath($account, $contextpath);
@@ -245,11 +246,11 @@ class Discovery
      * @return string[] The context paths that should be tried for discovery in the provided order.
      * @see Discovery::discoverServers()
      */
-    private function discoverContextPath(array $server): array
+    private function discoverContextPath(array $server, DiscoveryOptions $options): array
     {
         $contextpaths = [];
 
-        if (isset($server["dnsrr"])) {
+        if ($options->useDnsTxt && isset($server["dnsrr"])) {
             /** @psalm-var list<TxtRecord> | false */
             $dnsresults = dns_get_record($server["dnsrr"], DNS_TXT);
             if (is_array($dnsresults)) {
@@ -262,7 +263,9 @@ class Discovery
             }
         }
 
-        $contextpaths[] = '/.well-known/carddav';
+        if ($options->useWellKnown) {
+            $contextpaths[] = '/.well-known/carddav';
+        }
         $contextpaths[] = '/';
         $contextpaths[] = '/co'; // workaround for iCloud
 

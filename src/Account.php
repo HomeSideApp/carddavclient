@@ -50,6 +50,9 @@ class Account implements \JsonSerializable
     /** @var ?StreamFactoryInterface */
     private $streamFactory;
 
+    /** @var ?Psr18TransportOptions */
+    private $psr18Options;
+
     /**
      * URI originally used to discover the account.
      * Example: _example.com_
@@ -182,8 +185,11 @@ class Account implements \JsonSerializable
                     $this->httpOptions,
                     $this->psr18Client,
                     $this->requestFactory,
-                    $this->streamFactory
-                )
+                    $this->streamFactory,
+                    $this->psr18Options,
+                    $this->baseUrl ?? $clientUri
+                ),
+                ($this->psr18Options ?? new Psr18TransportOptions())->maxRedirects()
             );
         }
 
@@ -200,12 +206,14 @@ class Account implements \JsonSerializable
     public function withHttpClient(
         ClientInterface $client,
         RequestFactoryInterface $requests,
-        StreamFactoryInterface $streams
+        StreamFactoryInterface $streams,
+        ?Psr18TransportOptions $options = null
     ): Account {
         $account = clone $this;
         $account->psr18Client = $client;
         $account->requestFactory = $requests;
         $account->streamFactory = $streams;
+        $account->psr18Options = $options ?? new Psr18TransportOptions();
 
         return $account;
     }

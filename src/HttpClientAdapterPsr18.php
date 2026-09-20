@@ -34,18 +34,28 @@ class HttpClientAdapterPsr18 extends HttpClientAdapter
     /** @var StreamFactoryInterface */
     private $streams;
 
+    /** @var Psr18TransportOptions */
+    private $transportOptions;
+
+    /** @var string */
+    private $credentialOrigin;
+
     /** @psalm-param HttpOptions $httpOptions */
     public function __construct(
         string $baseUri,
         array $httpOptions,
         ClientInterface $client,
         RequestFactoryInterface $requests,
-        StreamFactoryInterface $streams
+        StreamFactoryInterface $streams,
+        ?Psr18TransportOptions $options = null,
+        ?string $credentialOrigin = null
     ) {
         parent::__construct($baseUri, $httpOptions);
         $this->client = $client;
         $this->requests = $requests;
         $this->streams = $streams;
+        $this->transportOptions = $options ?? new Psr18TransportOptions();
+        $this->credentialOrigin = $credentialOrigin ?? $baseUri;
     }
 
     /** @psalm-param RequestOptions $options */
@@ -78,7 +88,7 @@ class HttpClientAdapterPsr18 extends HttpClientAdapter
                 return $response;
             }
 
-            if ($redirects++ >= 5) {
+            if ($redirects++ >= $this->transportOptions->maxRedirects()) {
                 throw new \RuntimeException('CardDAV server redirected too many times');
             }
 
@@ -98,7 +108,7 @@ class HttpClientAdapterPsr18 extends HttpClientAdapter
         bool $challengedForBasic
     ): RequestInterface {
         $request = $this->requests->createRequest($method, $uri);
-        $query = $this->httpOptions['query'] ?? [];
+        $query = $this->sameOrigin($uri) ? ($this->httpOptions['query'] ?? []) : [];
         if ($query !== []) {
             $existingQuery = $request->getUri()->getQuery();
             $extraQuery = http_build_query($query, '', '&', PHP_QUERY_RFC3986);
@@ -107,7 +117,7 @@ class HttpClientAdapterPsr18 extends HttpClientAdapter
             ));
         }
 
-        $headers = ($options['headers'] ?? []) + ($this->httpOptions['headers'] ?? []);
+        $headers = ($options['headers'] ?? []) + ($this->sameOrigin($uri) ? ($this->httpOptions['headers'] ?? []) : []);
         foreach ($headers as $name => $value) {
             if (strcasecmp($name, 'Authorization') === 0 && !$this->sameOrigin($uri)) {
                 continue;
@@ -138,7 +148,7 @@ class HttpClientAdapterPsr18 extends HttpClientAdapter
 
     private function sameOrigin(string $uri): bool
     {
-        $base = parse_url($this->baseUri);
+        $base = parse_url($this->credentialOrigin);
         $target = parse_url($uri);
 
         if (!is_array($base) || !is_array($target)) {
