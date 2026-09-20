@@ -1,0 +1,5 @@
+.git
+vendor
+vendor-bin/*/vendor
+testreports
+doc/api

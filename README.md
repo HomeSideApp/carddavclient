@@ -73,6 +73,15 @@ require 'vendor/autoload.php';
 ```
 The autoloader will take care of loading this and other PSR-0/PSR-4 autoloader-compliant libraries.
 
+### Development without a local PHP installation
+
+Docker and Make are sufficient to run the checks locally. From the repository root, run
+`make docker-verify` to build the PHP development image, install dependencies, and run PHPCS,
+the PHP compatibility checks, Psalm, PHP-CS-Fixer, and unit tests. Individual checks are
+available as `make docker-unit`, `make docker-psalm`, and `make docker-format-check` after
+`make docker-install`. The formatter follows the existing PSR-12 standard; use `make docker-format`
+when updating PHP source files.
+
 ## Documentation
 
 ### Quickstart

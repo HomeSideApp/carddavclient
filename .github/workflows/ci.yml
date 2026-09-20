@@ -18,8 +18,12 @@ jobs:
         uses: ./.github/actions/setup
       - name: Install psalm
         run: composer bin psalm update --no-interaction --no-progress
+      - name: Install PHP-CS-Fixer
+        run: composer bin php-cs-fixer update --no-interaction --no-progress
       - name: Check code style compliance with PSR12
         run: make stylecheck
+      - name: Check PHP-CS-Fixer formatting
+        run: make formatcheck
       - name: Check code compatibility with minimum supported PHP version
         run: make phpcompatcheck
       - name: Run psalm static analysis

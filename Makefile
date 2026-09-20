@@ -1,17 +1,49 @@
 DOCDIR := doc/api/
+DOCKER_IMAGE ?= carddavclient-dev
+DOCKER_PHP_VERSION ?= 8.3
+DOCKER_RUN = docker run --rm --network host --user "$(shell id -u):$(shell id -g)" -e COMPOSER_HOME=/tmp/composer -e XDG_CACHE_HOME=/tmp/cache -e XDEBUG_MODE=coverage -v "$(CURDIR):/app" -w /app $(DOCKER_IMAGE)
 
 # Set some options on Github actions
 ifeq ($(CI),true)
 PSALM_XOPTIONS=--shepherd --no-progress --no-cache
 endif
 
-.PHONY: all stylecheck phpcompatcheck staticanalyses psalmanalysis doc tests verification
+.PHONY: all stylecheck formatcheck format phpcompatcheck staticanalyses psalmanalysis doc tests verification docker-build docker-install docker-unit docker-psalm docker-format-check docker-format docker-verify
 
 all: staticanalyses doc
 
 verification: staticanalyses tests
 
 staticanalyses: stylecheck phpcompatcheck psalmanalysis
+
+formatcheck:
+	vendor-bin/php-cs-fixer/vendor/bin/php-cs-fixer fix --dry-run --diff --using-cache=no
+
+format:
+	vendor-bin/php-cs-fixer/vendor/bin/php-cs-fixer fix
+
+docker-build:
+	docker build --build-arg PHP_VERSION=$(DOCKER_PHP_VERSION) -t $(DOCKER_IMAGE) .
+
+docker-install: docker-build
+	$(DOCKER_RUN) composer update --no-interaction --no-progress
+	$(DOCKER_RUN) composer bin psalm update --no-interaction --no-progress
+	$(DOCKER_RUN) composer bin php-cs-fixer update --no-interaction --no-progress
+
+docker-unit:
+	$(DOCKER_RUN) make unittests
+
+docker-psalm:
+	$(DOCKER_RUN) make psalmanalysis
+
+docker-format-check:
+	$(DOCKER_RUN) make formatcheck
+
+docker-format:
+	$(DOCKER_RUN) make format
+
+docker-verify: docker-install
+	$(DOCKER_RUN) make stylecheck phpcompatcheck psalmanalysis formatcheck unittests
 
 stylecheck:
 	vendor/bin/phpcs --colors --standard=PSR12 src/ tests/
@@ -67,4 +99,3 @@ codecov-upload:
 		echo "Error: Set CODECOV_TOKEN environment variable first"; \
 		exit 1; \
 	fi
-
