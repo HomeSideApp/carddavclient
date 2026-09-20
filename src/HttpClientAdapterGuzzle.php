@@ -12,9 +12,7 @@ declare(strict_types=1);
 namespace MStilkerich\CardDavClient;
 
 use GuzzleHttp\{Client, HandlerStack, Middleware, MessageFormatter};
-use Psr\Http\Message\RequestInterface as Psr7Request;
 use Psr\Http\Message\ResponseInterface as Psr7Response;
-use Psr\Http\Message\UriInterface as Psr7Uri;
 use Psr\Http\Client\ClientInterface as Psr18ClientInterface;
 use Psr\Log\NullLogger;
 use MStilkerich\CardDavClient\Exception\{ClientException, NetworkException};
@@ -26,24 +24,22 @@ use MStilkerich\CardDavClient\Exception\{ClientException, NetworkException};
  * @psalm-import-type RequestOptions from HttpClientAdapter
  *
  * @psalm-type GuzzleAllowRedirectCfg = array{
- *   max?: int,
- *   strict?: bool,
- *   referer?: bool,
- *   protocols?: list<string>,
- *   on_redirect?: callable(Psr7Request, Psr7Response, Psr7Uri): void,
- *   track_redirects?: bool
+ *   max: int,
+ *   strict: bool,
+ *   referer: bool,
+ *   protocols: non-empty-list<string>,
+ *   track_redirects: bool
  * }
  *
  * @psalm-type GuzzleRequestOptions = array{
  *   headers?: array<string, string | list<string>>,
  *   query?: array<string, string>,
- *   body?: string | resource | \Psr\Http\Message\StreamInterface,
+ *   body?: string,
  *   allow_redirects?: bool | GuzzleAllowRedirectCfg,
  *   auth?: null | array{string, string} | array{string, string, string},
  *   curl?: array,
  *   base_uri?: string,
  *   http_errors?: bool,
- *   handler?: HandlerStack
  * }
  *
  * @package Internal\Communication
@@ -133,18 +129,20 @@ class HttpClientAdapterGuzzle extends HttpClientAdapter
         $stack = HandlerStack::create();
 
         if (!(Config::$httplogger instanceof NullLogger)) {
-            $stack->push(Middleware::log(
+            /** @var callable(callable):callable $loggingMiddleware */
+            $loggingMiddleware = Middleware::log(
                 Config::$httplogger,
                 new MessageFormatter(Config::$options['guzzle_logformat'])
-            ));
+            );
+            /** @psalm-suppress MixedArgumentTypeCoercion Guzzle 7 and 8 declare different handler signatures. */
+            $stack->push($loggingMiddleware);
         }
 
-        $guzzleOptions = $this->prepareGuzzleOptions();
-        $guzzleOptions['handler'] = $stack;
-        $guzzleOptions['http_errors'] = false; // no exceptions on 4xx/5xx status, also required by PSR-18
-        $guzzleOptions['base_uri'] = $base_uri;
-
-        $this->client = new Client($guzzleOptions);
+        $this->client = new Client([
+            'handler' => $stack,
+            'http_errors' => false, // no exceptions on 4xx/5xx status, also required by PSR-18
+            'base_uri' => $base_uri
+        ]);
     }
 
     /**
@@ -174,6 +172,7 @@ class HttpClientAdapterGuzzle extends HttpClientAdapter
              */
             do {
                 $guzzleOptions = $this->prepareGuzzleOptions($options, $doAuth);
+                /** @psalm-suppress ArgumentTypeCoercion Guzzle 7 and 8 declare different request option shapes. */
                 $response = $this->client->request($method, $uri, $guzzleOptions);
 
                 if ($doAuth) {

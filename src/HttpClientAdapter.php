@@ -16,16 +16,8 @@ use Psr\Http\Message\ResponseInterface as Psr7Response;
 /**
  * Abstract base class for the internal HTTP client adapter.
  *
- * This class intends to decouple the rest of this library from the underlying HTTP client library to allow for
- * future replacement.
- *
- * We aim at staying close to the PSR-18 definition of the Http ClientInterface, however, because Guzzle does currently
- * not expose this interface (in particular its Psr7Request creation), compliance would mean to define an own
- * implementation of the Psr7 Request Interface to create request objects, that would have to be deconstructed when
- * interaction with Guzzle again.
- *
- * So for now, this is not compliant with PSR-18 for simplicity, but we aim at staying close to the definition
- * considering a potential later refactoring.
+ * This class decouples CardDAV operations from the Guzzle and PSR-18 transports. Request options here are
+ * library-specific; the PSR-18 adapter builds PSR-7 requests before calling the injected client.
  *
  * @psalm-type RequestOptions = array{
  *   allow_redirects?: bool,

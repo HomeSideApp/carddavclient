@@ -25,7 +25,6 @@
 
     <plugins>
         <pluginClass class="Psalm\PhpUnitPlugin\Plugin"/>
-        <pluginClass class="AlexS\Guzzle\PsalmPlugin"/>
     </plugins>
 
     <issueHandlers>

@@ -11,12 +11,10 @@ namespace MStilkerich\Tests\CardDavClient\Unit;
 
 use GuzzleHttp\Psr7\Response;
 use MStilkerich\CardDavClient\Account;
+use MStilkerich\Tests\CardDavClient\RecordingHttpClient;
 use MStilkerich\Tests\CardDavClient\TestInfrastructure;
 use MStilkerich\Tests\CardDavClient\TestMessageFactory;
 use PHPUnit\Framework\TestCase;
-use Psr\Http\Client\ClientInterface;
-use Psr\Http\Message\RequestInterface;
-use Psr\Http\Message\ResponseInterface;
 
 final class Psr18TransportTest extends TestCase
 {
@@ -46,14 +44,18 @@ final class Psr18TransportTest extends TestCase
             new Response(401, ['WWW-Authenticate' => 'Basic realm="contacts"']),
             new Response(200, [], 'BEGIN:VCARD'),
         ]);
-        $account = (new Account('example.com', ['username' => 'user', 'password' => 'secret'], '', 'https://example.com'))
-            ->withHttpClient($client, new TestMessageFactory(), new TestMessageFactory());
+        $credentials = ['username' => 'user', 'password' => 'secret'];
+        $account = new Account('example.com', $credentials, '', 'https://example.com');
+        $account = $account->withHttpClient($client, new TestMessageFactory(), new TestMessageFactory());
 
         $account->getClient()->getResource('/book/card.vcf');
 
         $this->assertCount(2, $client->requests);
         $this->assertFalse($client->requests[0]->hasHeader('Authorization'));
-        $this->assertSame('Basic ' . base64_encode('user:secret'), $client->requests[1]->getHeaderLine('Authorization'));
+        $this->assertSame(
+            'Basic ' . base64_encode('user:secret'),
+            $client->requests[1]->getHeaderLine('Authorization')
+        );
     }
 
     public function testRedirectDoesNotForwardBearerCredentialToAnotherOrigin(): void
@@ -85,6 +87,23 @@ final class Psr18TransportTest extends TestCase
         $this->assertCount(1, $client->requests);
     }
 
+    public function testDiscoveryPropfindUsesInjectedClientAndPreservesRequestBody(): void
+    {
+        $xml = <<<'XML'
+<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:"><d:response><d:href>/</d:href><d:propstat><d:prop>
+<d:current-user-principal><d:href>/principals/user/</d:href></d:current-user-principal>
+</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>
+XML;
+        $client = new RecordingHttpClient([new Response(207, ['Content-Type' => 'application/xml'], $xml)]);
+        $account = (new Account('example.com', [], '', 'https://example.com'))
+            ->withHttpClient($client, new TestMessageFactory(), new TestMessageFactory());
+
+        $this->assertSame('https://example.com/principals/user/', $account->findCurrentUserPrincipal('/'));
+        $this->assertSame('PROPFIND', $client->requests[0]->getMethod());
+        $this->assertStringContainsString('current-user-principal', (string) $client->requests[0]->getBody());
+    }
+
     public function testHttpErrorIsReturnedToCardDavClient(): void
     {
         $client = new RecordingHttpClient([new Response(404)]);
@@ -93,31 +112,5 @@ final class Psr18TransportTest extends TestCase
 
         $this->expectException(\Exception::class);
         $account->getClient()->getResource('/missing.vcf');
-    }
-}
-
-final class RecordingHttpClient implements ClientInterface
-{
-    /** @var list<ResponseInterface> */
-    private $responses;
-
-    /** @var list<RequestInterface> */
-    public $requests = [];
-
-    /** @param list<ResponseInterface> $responses */
-    public function __construct(array $responses)
-    {
-        $this->responses = $responses;
-    }
-
-    public function sendRequest(RequestInterface $request): ResponseInterface
-    {
-        $this->requests[] = $request;
-        $response = array_shift($this->responses);
-        if ($response === null) {
-            throw new \RuntimeException('No response queued for test request');
-        }
-
-        return $response;
     }
 }
