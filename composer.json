@@ -44,7 +44,7 @@
         "dealerdirect/phpcodesniffer-composer-installer": ">= 0.7.0",
         "phpunit/phpunit": "~9",
         "phpunit/phpcov": "*",
-        "donatj/mock-webserver": "*",
+        "donatj/mock-webserver": "^2.10",
         "bamarni/composer-bin-plugin": "^1.8"
     },
     "extra": {

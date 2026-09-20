@@ -149,7 +149,7 @@ class Prop implements \Sabre\Xml\XmlDeserializable
                 }
                 break;
 
-            // Elements where content is a list of strings
+                // Elements where content is a list of strings
             case XmlEN::ABOOK_HOME:
             case XmlEN::RESTYPE:
             case XmlEN::SUPPORTED_REPORT_SET:
@@ -168,7 +168,7 @@ class Prop implements \Sabre\Xml\XmlDeserializable
                 }
                 break;
 
-            // Special handling
+                // Special handling
             case XmlEN::SUPPORTED_ADDRDATA:
                 if (!isset($this->props[XmlEN::SUPPORTED_ADDRDATA])) {
                     $this->props[XmlEN::SUPPORTED_ADDRDATA] = [];

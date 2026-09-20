@@ -9,6 +9,9 @@ RUN apt-get update \
     && docker-php-ext-enable xdebug \
     && rm -rf /var/lib/apt/lists/*
 
+RUN echo 'memory_limit=2G' > /usr/local/etc/php/conf.d/99-dev-memory.ini
+RUN docker-php-ext-install sockets
+
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
 WORKDIR /app
